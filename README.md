@@ -1,36 +1,120 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ツイッター風アプリ
 
-## Getting Started
+シンプルな Twitter クローンアプリ。つぶやき、いいね、削除ができる。
 
-First, run the development server:
+## 技術スタック
+
+- **フロントエンド**：Next.js 14 + React + TypeScript + TailwindCSS
+- **バックエンド**：Supabase (PostgreSQL)
+- **デプロイ**：Vercel
+
+## セットアップ手順
+
+### 1. Supabase プロジェクト作成
+
+1. [Supabase](https://supabase.com) にアクセス
+2. 新規プロジェクト作成
+3. プロジェクト URL と Anon Key をコピー
+
+### 2. Supabase テーブル作成
+
+Supabase の SQL エディタで以下を実行：
+
+```sql
+-- users テーブル
+CREATE TABLE users (
+  id UUID PRIMARY KEY,
+  username TEXT UNIQUE NOT NULL,
+  email TEXT UNIQUE NOT NULL,
+  created_at TIMESTAMP DEFAULT now()
+);
+
+-- tweets テーブル
+CREATE TABLE tweets (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  content TEXT NOT NULL,
+  created_at TIMESTAMP DEFAULT now(),
+  updated_at TIMESTAMP DEFAULT now()
+);
+
+-- likes テーブル
+CREATE TABLE likes (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  tweet_id UUID NOT NULL REFERENCES tweets(id) ON DELETE CASCADE,
+  created_at TIMESTAMP DEFAULT now(),
+  UNIQUE(user_id, tweet_id)
+);
+
+-- RLS (Row Level Security) 設定
+ALTER TABLE tweets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE likes ENABLE ROW LEVEL SECURITY;
+
+-- tweets は誰でも読み取り可能
+CREATE POLICY "tweets_select" ON tweets FOR SELECT USING (true);
+
+-- likes は誰でも読み取り可能
+CREATE POLICY "likes_select" ON likes FOR SELECT USING (true);
+```
+
+### 3. 環境変数設定
+
+`.env.local` ファイルを作成し、以下を入力：
+
+```
+NEXT_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+```
+
+### 4. 依存パッケージインストール
+
+```bash
+npm install
+```
+
+### 5. ローカルで実行
 
 ```bash
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+ブラウザで [http://localhost:3000](http://localhost:3000) を開く
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## Vercel へのデプロイ
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### 1. Vercel にログイン
 
-## Learn More
+```bash
+vercel login
+```
 
-To learn more about Next.js, take a look at the following resources:
+### 2. デプロイ
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```bash
+vercel
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+### 3. 環境変数設定
 
-## Deploy on Vercel
+Vercel ダッシュボードで：
+- Settings → Environment Variables
+- `NEXT_PUBLIC_SUPABASE_URL` と `NEXT_PUBLIC_SUPABASE_ANON_KEY` を追加
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+### 4. 自動デプロイ設定
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+Git に push すると自動でデプロイされる
+
+## 機能
+
+- ✅ つぶやき作成（280文字まで）
+- ✅ つぶやき一覧表示
+- ✅ つぶやき削除（自分の投稿のみ）
+- ✅ いいね機能
+- ✅ 簡単な認証（localStorage でユーザー管理）
+
+## 注意点
+
+- 環境変数は `.env.local` で管理し、Git に push しない
+- 本番環境ではユーザー認証を強化することをお勧め
+- Supabase の RLS ポリシーをカスタマイズする場合は注意が必要
